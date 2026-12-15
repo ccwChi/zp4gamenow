@@ -1,0 +1,105 @@
+name: 檢查 mhn.quest 資料
+
+# 只能手動執行（Actions → 檢查 mhn.quest 資料 → Run workflow）。結果寫在這次執行的 Summary 頁。
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 要做什麼
+        type: choice
+        default: 只看差異
+        options: [只看差異, 更新資料]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mhn-quest
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # 明寫 bash 才有 pipefail：爬蟲失敗時不會被後面的 tee 蓋掉
+
+jobs:
+  # 下載來的資料在轉檔時會被當程式載入，所以這個 job 只有讀取權限，寫入交給下一個 job。
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 比對差異
+        if: inputs.mode == '只看差異'
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/sync-mhn-quest.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: 下載新資料
+        if: inputs.mode == '更新資料'
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/sync-mhn-quest.mjs --apply | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: 有沒有變動
+        id: diff
+        run: |
+          if git diff --quiet -- data-source/mhn-quest; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 轉成網站資料
+        if: steps.diff.outputs.changed == 'true'
+        run: node scripts/build-mhnow-data.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      # 新魔物可能還缺圖示或翻譯而讓測試失敗；照樣開分支，但在 Summary 提醒先別合併。
+      - name: 測試
+        id: test
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: npm ci && npm test
+      - name: 測試沒過的提醒
+        if: steps.test.outcome == 'failure'
+        run: echo "⚠️ 測試沒過，修好之前先不要合併。" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: mhn-quest-data
+          if-no-files-found: error
+          path: |
+            data-source/mhn-quest/*.mjs
+            data-source/mhn-quest/zh.json
+            public/mhnow/series-index.json
+            public/mhnow/driftstones.json
+            public/mhnow/series/
+
+  # 只把檔案 commit 到新分支，不執行下載來的內容，也不動 main。
+  branch:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: rm -rf public/mhnow/series
+      - uses: actions/download-artifact@v4
+        with:
+          name: mhn-quest-data
+          path: .
+      - name: 推到新分支
+        env:
+          BRANCH: data/mhn-quest-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add data-source/mhn-quest public/mhnow
+          git commit -m "data: sync mhn.quest"
+          git push origin "$BRANCH"
+          echo "新資料在分支 \`$BRANCH\`，[點這裡開 PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$BRANCH?expand=1)" >> "$GITHUB_STEP_SUMMARY"
