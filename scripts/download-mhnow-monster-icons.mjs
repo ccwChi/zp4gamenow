@@ -17,12 +17,16 @@ const iconIdOverrides = {
   "爵銀龍": "malzeno", "碎龍": "brachydios",
   "冰人魚龍": "aurorasomnacanth",
 };
+// llms-full 還沒收錄或中文名不同時才用：照站方檔名規則（英文名小寫加底線）推的，抓不到就只是沒圖示。
+const guessedIconIds = { "v-mizu": "violet_mizutsune", "daim": "daimyo_hermitaur", "a-glav": "acidic_glavenus", "amat": "amatsu" };
 // 不是魔物的系列（素材系、活動系），本來就沒有紋章。
 const notMonsters = new Set(["ore", "bone", "leather", "alloy", "guardian"]);
 
 const index = JSON.parse(await readFile("public/mhnow/series-index.json", "utf8"));
 
-const text = await (await fetch(LLMS)).text();
+const response = await fetch(LLMS);
+if (!response.ok) throw new Error(`llms-full.txt 下載失敗：HTTP ${response.status}`);
+const text = await response.text();
 const slugByName = {};
 for (const heading of text.matchAll(/^### (.+?) \/ (.+?) \/ (.+?) \/ (.+?) \/ (.+?)$/gm)) {
   const slug = text.slice(heading.index, heading.index + 400).match(/\*\*slug\*\*: `([a-z0-9_]+)`/)?.[1];
@@ -32,13 +36,19 @@ console.log(`llms-full 提供 ${Object.keys(slugByName).length} 筆中文名 →
 
 await mkdir(ICON_DIR, { recursive: true });
 const manifest = {};
+// 這次抓不到時沿用上次的圖示，不會因為站方暫時出錯就把原有的圖示弄丟。
+const previous = JSON.parse(await readFile(MANIFEST, "utf8").catch(() => "{}"));
 const unresolved = [];
 const cache = new Map();
 
 for (const series of index.series) {
   if (notMonsters.has(series.key) || /^(lunar|halloween|ny|mr-beast|carnival|hope|easter|summer|winter|spring)/.test(series.key)) continue;
-  const iconId = iconIdOverrides[series.name] ?? slugByName[series.name];
-  if (!iconId) { unresolved.push(`${series.key}（${series.name}）找不到 slug`); continue; }
+  const iconId = iconIdOverrides[series.name] ?? slugByName[series.name] ?? guessedIconIds[series.key];
+  if (!iconId) {
+    if (previous[series.key]) manifest[series.key] = previous[series.key];
+    unresolved.push(`${series.key}（${series.name}）找不到 slug`);
+    continue;
+  }
   const filename = `${iconId}.webp`;
   if (!cache.has(filename)) {
     const response = await fetch(`https://mhnow.me/images/icon/${filename}`);
@@ -47,7 +57,10 @@ for (const series of index.series) {
     cache.set(filename, ok);
   }
   if (cache.get(filename)) manifest[series.key] = `/mhnow/monsters/${filename}`;
-  else unresolved.push(`${series.key}（${series.name}）${iconId} 下載失敗`);
+  else {
+    if (previous[series.key]) manifest[series.key] = previous[series.key];
+    unresolved.push(`${series.key}（${series.name}）${iconId} 下載失敗`);
+  }
 }
 
 // 活動武器的圖示不是從 mhnow.me 下載，是手動放進 ICON_DIR 的檔案。
