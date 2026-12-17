@@ -32,6 +32,8 @@ jobs:
       - name: Refresh community builds
         if: github.event_name != 'push'
         # 輸出同時寫進這次執行的「Summary」頁，一眼看得出有沒有抓到新配裝。
+        # 明寫 bash 才有 pipefail；不然爬蟲失敗會被 tee 蓋掉，照樣用舊資料部署。
+        shell: bash
         run: npm run data:community | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build static site
         run: npm run build
