@@ -59,7 +59,7 @@ const remember = (table, key, code) => {
  * 活動武器（M_10_x）候選太多、對不出唯一答案，所以不列；技能代碼同理，只用文字對到的。
  */
 const INFERRED_SERIES = {
-  "M_0_6": "banb", "M_0_12": "arzu", "M_0_15": "serg", "M_2_6": "almu", "M_2_7": "s-cean", "M_3_3": "zino",
+  "M_0_6": "banb", "M_0_12": "arzu", "M_0_15": "serg", "M_2_6": "almu", "M_2_7": "s-cean", "M_2_8": "amat", "M_3_3": "zino",
   "M_4_8": "velk", "M_4_9": "a-somn", "M_5_5": "s-zino", "M_6_1": "puke", "M_6_7": "v-tobi", "M_9_3": "brac",
 };
 
