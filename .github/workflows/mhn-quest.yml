@@ -26,7 +26,7 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     outputs:
-      changed: ${{ steps.diff.outputs.changed }}
+      changed: ${{ steps.result.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,17 +57,34 @@ jobs:
       - name: 轉成網站資料
         if: steps.diff.outputs.changed == 'true'
         run: node scripts/build-mhnow-data.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-      # 新魔物可能還缺圖示或翻譯而讓測試失敗；照樣開分支，但在 Summary 提醒先別合併。
+      # 圖示來自 mhnow.me，抓不到不影響資料更新。
+      - name: 抓魔物圖示
+        if: inputs.mode == '更新資料'
+        continue-on-error: true
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/download-mhnow-monster-icons.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: 資料或圖示有沒有更新
+        id: result
+        run: |
+          if [ -n "$(git status --porcelain -- data-source/mhn-quest public/mhnow)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --short -- data-source/mhn-quest public/mhnow
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      # 新魔物可能還缺技能分類或翻譯而讓測試失敗；照樣開分支，但在 Summary 提醒先別合併。
       - name: 測試
         id: test
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.result.outputs.changed == 'true'
         continue-on-error: true
         run: npm ci && npm test
       - name: 測試沒過的提醒
         if: steps.test.outcome == 'failure'
         run: echo "⚠️ 測試沒過，修好之前先不要合併。" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.result.outputs.changed == 'true'
         with:
           name: mhn-quest-data
           if-no-files-found: error
@@ -76,6 +93,8 @@ jobs:
             data-source/mhn-quest/zh.json
             public/mhnow/series-index.json
             public/mhnow/driftstones.json
+            public/mhnow/monster-icons.json
+            public/mhnow/monsters/
             public/mhnow/series/
 
   # 只把檔案 commit 到新分支，不執行下載來的內容，也不動 main。
