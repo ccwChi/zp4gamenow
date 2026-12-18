@@ -1572,8 +1572,8 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
         <section className="shrink-0 rounded-lg border border-[#dfe2dc] bg-[#f8f9f5] p-2.5">
           <SkillSelector names={names} selected={chosen} onToggle={toggleSkill} onClear={() => setChosen([])} visible={visible} title="技能清單">
           {chosen.length ? <div className="comparison-selected-skills flex min-w-0 items-center gap-1 overflow-x-auto">{chosen.map((name) =>
-            <button key={name} type="button" title={name} aria-label={`取消篩選${name}`} onClick={() => toggleSkill(name)}
-              className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full border border-[#bfe1de] bg-[#eef8f7] fs-sm text-[#087b84]">{name} ×</button>)}
+            <button key={name} type="button" title={name} aria-label={`取消篩選${name}（目前 ${totals[name] ?? 0} 級）`} onClick={() => toggleSkill(name)}
+              className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full border border-[#bfe1de] bg-[#eef8f7] fs-sm text-[#087b84]">{name} <b>{totals[name] ?? 0}</b> ×</button>)}
             <button type="button" onClick={() => setChosen([])} className="shrink-0 whitespace-nowrap ml-1 border-0 bg-transparent fs-sm text-[#858d86]">清除篩選</button>
           </div> : null}
           </SkillSelector>
@@ -1595,6 +1595,8 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
               }}
               className={cx("comparison-gear-card w-full min-w-0 rounded-lg border p-2 text-left", slot === row.id ? "border-[#099aa5] bg-[#eaf7f4]" : "border-[#e3dac6] bg-white hover:border-[#bca77e]")}>
               <span className="flex items-center gap-1.5">{icon(row.item ? gearIcon(icons, row.itemKey) : row.icon)}
+                {/* 手機版這排是部位分頁，只顯示部位名稱。 */}
+                <span className="comparison-slot-label fs-sm text-[#39423a]">{slotTitle(row.id)}</span>
                 <strong title={row.item ? row.title : "未選裝備"} className="min-w-0 fs-sm text-[#39423a]">{row.item ? row.title : "未選裝備"}</strong>{holes(row.id, row.item?.key ?? "")}
               </span>
               {row.id === "weapon" && row.item ? <span className="block mt-0.5 fs-sm text-[#5b635c]">{statsText(build.gear.weapon ?? "")}{build.style ? `　✦ ${styleName(build.style)}` : ""}</span> : null}
@@ -1613,7 +1615,13 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
                 // 技能篩出來的排前面，自己指定的接在後面（技能沒篩到也看得到），再來才是「＋ 指定魔物」。
                 const candidates = [...found, ...(extras[part] ?? []).flatMap((key) => extraGear(part, key)).filter((gear) => !found.some((item) => item.key === gear.key))];
                 return <section key={part} ref={(element) => { candidateGroups.current[part] = element; }} aria-label={`${slotTitle(part)}候選裝備`}
-                  className="comparison-candidate-group p-2 border-b border-[#e5e7e2] last:border-b-0">
+                  data-active={slot === part || undefined} className="comparison-candidate-group p-2 border-b border-[#e5e7e2] last:border-b-0">
+                  {/* 手機版一次只顯示一個部位，這裡標出目前裝的是什麼，防具可以直接卸下。 */}
+                  <div className="comparison-group-header items-center gap-2 px-1 pb-2">
+                    <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap fs-md text-[#39423a]">{slotTitle(part)}：<b>{equippedTitle(part)}</b></span>
+                    {part !== "weapon" && build.gear[part] ? <button type="button" onClick={() => onPick(part, "")}
+                      className="shrink-0 px-3 py-1.5 rounded-md border border-[#e3c4bb] bg-white fs-md text-[#b15d4b]">卸下</button> : null}
+                  </div>
                   {part === "weapon" ? <div className="comparison-controls flex flex-wrap items-center gap-2 p-2">
                     <label className="flex items-center gap-1 fs-sm text-[#687168] cursor-pointer"><input type="checkbox" checked={searchWeapons} onChange={(event) => setSearchWeapons(event.target.checked)} />搜尋武器</label>
                     {searchWeapons ? <select aria-label="候選武器種類" value={weaponType} onChange={(event) => setWeaponType(event.target.value)} className="border border-[#d8d0bd] rounded p-1 fs-md">
@@ -1632,8 +1640,10 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
                     {candidates.map((gear) => {
                       const selected = build.gear[part] === gear.key;
                       const pinned = (extras[part] ?? []).includes(gear.key);
-                      return <button key={gear.key} type="button" data-slot={part} aria-pressed={selected} aria-label={`${selected ? "目前裝備" : "替換為"}${gear.title}`}
-                        onClick={() => { setSlot(part); if (!selected) onPick(part, gear.key); }}
+                      return <button key={gear.key} type="button" data-slot={part} aria-pressed={selected} aria-label={selected ? `目前裝備${gear.title}${part === "weapon" ? "" : "，點一下卸下"}` : `替換為${gear.title}`}
+                        title={selected && part !== "weapon" ? "再點一次卸下" : undefined}
+                        // 防具再點一次是卸下；武器沒有「不裝」的選項，點了不變。
+                        onClick={() => { setSlot(part); if (!selected) onPick(part, gear.key); else if (part !== "weapon") onPick(part, ""); }}
                         className={cx("comparison-gear-card relative min-w-0 rounded-lg border p-2 text-left", selected ? "border-[#099aa5] bg-[#eaf7f4]" : "border-[#e3dac6] bg-[#fffaf0] hover:border-[#bca77e]")}>
                         <span className="flex items-center gap-1.5">{icon(gearIcon(icons, gear.key))}
                           <strong title={gear.title} className="min-w-0 fs-sm text-[#39423a]">{gear.title}</strong>
