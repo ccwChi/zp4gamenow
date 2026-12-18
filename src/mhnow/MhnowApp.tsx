@@ -1591,7 +1591,8 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
             <div className="comparison-equipped-list">{equipped.map((row) => <button key={row.id} type="button" data-slot={row.id} aria-pressed={slot === row.id}
               onClick={() => {
                 setSlot(row.id);
-                candidateGroups.current[row.id]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                // 手機版各部位上下排，跳到該部位開頭；桌機維持只捲到看得見。
+                candidateGroups.current[row.id]?.scrollIntoView({ block: window.matchMedia("(max-width:620px)").matches ? "start" : "nearest", inline: "nearest", behavior: "smooth" });
               }}
               className={cx("comparison-gear-card w-full min-w-0 rounded-lg border p-2 text-left", slot === row.id ? "border-[#099aa5] bg-[#eaf7f4]" : "border-[#e3dac6] bg-white hover:border-[#bca77e]")}>
               <span className="flex items-center gap-1.5">{icon(row.item ? gearIcon(icons, row.itemKey) : row.icon)}
@@ -1616,7 +1617,7 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
                 const candidates = [...found, ...(extras[part] ?? []).flatMap((key) => extraGear(part, key)).filter((gear) => !found.some((item) => item.key === gear.key))];
                 return <section key={part} ref={(element) => { candidateGroups.current[part] = element; }} aria-label={`${slotTitle(part)}候選裝備`}
                   data-active={slot === part || undefined} className="comparison-candidate-group p-2 border-b border-[#e5e7e2] last:border-b-0">
-                  {/* 手機版一次只顯示一個部位，這裡標出目前裝的是什麼，防具可以直接卸下。 */}
+                  {/* 手機版各部位的標題：標出目前裝的是什麼，防具可以直接卸下。 */}
                   <div className="comparison-group-header items-center gap-2 px-1 pb-2">
                     <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap fs-md text-[#39423a]">{slotTitle(part)}：<b>{equippedTitle(part)}</b></span>
                     {part !== "weapon" && build.gear[part] ? <button type="button" onClick={() => onPick(part, "")}
