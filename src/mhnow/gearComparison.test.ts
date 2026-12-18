@@ -28,6 +28,10 @@ it("replaces native skills without changing the source or stored stones", () => 
   expect(preview.drifts).toBe(build.drifts);
   expect(equipmentSkillTotals(preview, series)).toEqual({ 集中: 3, 看破: 5 });
   expect(replaceComparisonGear(build, "helm", "a")).toBe(build);
+  const removed = replaceComparisonGear(build, "helm", "");
+  expect("helm" in removed.gear).toBe(false);
+  expect(removed.drifts).toBe(build.drifts);
+  expect(replaceComparisonGear(removed, "helm", "")).toBe(removed);
   const differences = compareSkillTotals(equipmentSkillTotals(build, series), equipmentSkillTotals(preview, series), ["看破", "心眼"]);
   expect(differences.slice(0, 2).map((item) => item.name)).toEqual(["看破", "心眼"]);
   expect(differences).toEqual(expect.arrayContaining([

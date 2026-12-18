@@ -63,14 +63,13 @@
 }
 
 /* 依技能比較裝備：隨浮動視窗的實際寬度排列，小視窗先呈現總技能，再看候選。 */
-.skill-gear-comparison{--fs-sm:10px;--fs-md:12px;--fs-lg:14px;--fs-xl:16px}
+.skill-gear-comparison{--fs-sm:12px;--fs-md:14px;--fs-lg:16px;--fs-xl:18px}
 @media (min-width:621px){.skill-gear-comparison{--fs-sm:13px;--fs-md:15px;--fs-lg:17px;--fs-xl:19px}}
 .gear-comparison-layout{--comparison-scrollbar-height:4px;--comparison-skill-line:calc(var(--fs-md) * 1.35);--comparison-card-height:calc(max(24px,var(--comparison-skill-line)) + var(--comparison-skill-line) * 3 + 16px);flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto}
 .comparison-equipped-panel{flex-shrink:0}
 .comparison-equipped-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-.comparison-summary-panel{order:1;flex-shrink:0;max-height:230px;overflow:auto}
-.comparison-candidates-panel{order:2;flex-shrink:0}
-.comparison-candidate-list{max-height:440px}
+.comparison-summary-panel{order:2;flex-shrink:0}
+.comparison-candidates-panel{order:1;flex-shrink:0}
 .comparison-candidate-group-grid{display:grid;grid-auto-flow:column;grid-auto-columns:max(150px,calc((100% - 12px) / 4));gap:4px;align-items:start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain}
 .comparison-candidate-group-grid::-webkit-scrollbar{height:4px}
 .comparison-candidate-group-grid::-webkit-scrollbar-thumb{background:#b5bdb4;border-radius:4px}
@@ -91,6 +90,24 @@
 .comparison-summary-panel button.fs-sm{font-size:var(--fs-md)}
 /* 選武器的地方：武器種類的圖示比魔物小一號，魔物維持全站統一的大小。 */
 .recommend-weapon-picker .weapon-type-options{--ic:34px;--ic-btn:44px}
+/* 手機版：上面一排是部位分頁（捲動時黏在上方），下面只列目前部位的候選，兩欄往下排，不再內捲。 */
+.comparison-slot-label{display:none}
+.comparison-group-header{display:none}
+@media (max-width:620px){
+  .comparison-equipped-panel{position:sticky;top:0;z-index:2;padding:4px}
+  .comparison-equipped-list{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .comparison-equipped-list .comparison-gear-card{height:auto;min-height:48px;padding:4px 2px;display:flex;align-items:center;justify-content:center}
+  .comparison-equipped-list .comparison-gear-card>span:first-child{height:auto;flex-direction:column;gap:2px;align-items:center}
+  .comparison-equipped-list .comparison-gear-card strong,.comparison-equipped-list .comparison-gear-card>span:not(:first-child),.comparison-equipped-list .comparison-holes{display:none}
+  .comparison-equipped-list .comparison-slot-label{display:block}
+  .comparison-candidate-group:not([data-active]){display:none}
+  .comparison-candidate-group{border:0}
+  .comparison-group-header{display:flex}
+  .comparison-candidate-group-grid{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}
+  .comparison-gear-card{padding:8px}
+  .comparison-selected-skills{max-width:none;flex-basis:100%;order:3;flex-wrap:wrap;overflow:visible}
+  .skill-gear-comparison section>.flex:first-child{flex-wrap:wrap}
+}
 @media (min-width:621px){
   .skill-selection-dialog{max-width:min(760px,var(--modal-max));max-height:min(600px,calc((100dvh - 96px) / var(--app-scale)))}
 }

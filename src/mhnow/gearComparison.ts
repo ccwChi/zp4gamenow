@@ -31,7 +31,14 @@ export function equipmentSkillTotals(build: Build, series: SkillSource[]): Recor
 }
 
 /** Preview and selection use the same replacement rule; clicking equipped gear never removes it. */
+/** key 給空字串是卸下這個部位（漂流石照樣保留，換回裝備時還在）。 */
 export function replaceComparisonGear(build: Build, slot: string, key: string): Build {
+  if (!key) {
+    if (!build.gear[slot]) return build;
+    const gear = { ...build.gear };
+    delete gear[slot];
+    return { ...build, gear };
+  }
   if (build.gear[slot] === key) return build;
   const next = { ...build, gear: { ...build.gear, [slot]: key } };
   // 換成別種武器時，原本的風格就不屬於這把武器了。
