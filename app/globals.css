@@ -90,7 +90,7 @@
 .comparison-summary-panel button.fs-sm{font-size:var(--fs-md)}
 /* 選武器的地方：武器種類的圖示比魔物小一號，魔物維持全站統一的大小。 */
 .recommend-weapon-picker .weapon-type-options{--ic:34px;--ic-btn:44px}
-/* 手機版：上面一排是部位分頁（捲動時黏在上方），下面只列目前部位的候選，兩欄往下排，不再內捲。 */
+/* 手機版：上面一排是部位分頁（捲動時黏在上方，點了跳到該部位），下面依序列出全身各部位的候選，每部位兩欄往下排，不再內捲。 */
 .comparison-slot-label{display:none}
 .comparison-group-header{display:none}
 @media (max-width:620px){
@@ -100,8 +100,8 @@
   .comparison-equipped-list .comparison-gear-card>span:first-child{height:auto;flex-direction:column;gap:2px;align-items:center}
   .comparison-equipped-list .comparison-gear-card strong,.comparison-equipped-list .comparison-gear-card>span:not(:first-child),.comparison-equipped-list .comparison-holes{display:none}
   .comparison-equipped-list .comparison-slot-label{display:block}
-  .comparison-candidate-group:not([data-active]){display:none}
-  .comparison-candidate-group{border:0}
+  .comparison-candidate-group{scroll-margin-top:64px}
+  .comparison-candidate-group[data-active] .comparison-group-header{color:#087b84}
   .comparison-group-header{display:flex}
   .comparison-candidate-group-grid{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}
   .comparison-gear-card{padding:8px}
