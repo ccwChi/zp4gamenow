@@ -1590,7 +1590,11 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
         <div className="gear-comparison-layout">
           <section className="comparison-equipped-panel min-w-0 rounded-lg border border-[#dfe2dc] bg-[#f8f9f5] p-2">
             <div className="comparison-equipped-list">{equipped.map((row) => <button key={row.id} type="button" data-slot={row.id} aria-pressed={slot === row.id}
+              data-equipped={row.id !== "weapon" && row.item ? "" : undefined}
+              aria-label={row.id !== "weapon" && row.item ? `${slotTitle(row.id)}：${row.title}（電腦版點一下卸下）` : undefined}
               onClick={() => {
+                // 電腦版：點已裝的防具就是卸下；手機版這排是部位分頁，點了只切換部位。
+                if (row.id !== "weapon" && row.item && window.matchMedia("(min-width:621px)").matches) { onPick(row.id, ""); return; }
                 setSlot(row.id);
                 // 各部位上下排，跳到該部位開頭。
                 candidateGroups.current[row.id]?.scrollIntoView({ block: "start", behavior: "smooth" });
