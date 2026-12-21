@@ -18,7 +18,7 @@ import { APP_SCALE_KEY, SCALE_STEPS, effectiveScale, parseAppScale, type AppScal
 import { DEFAULT_CONDITIONS, SKILL_EFFECTS, activeSkills, damageIndex, effectTable, type EffectTable } from "./damage";
 import { styleName, stylesFor } from "./weaponStyles";
 import { ElementFilter } from "./ElementFilter";
-import { compareSkillTotals, equipmentDriftSlots, equipmentSkillTotals, replaceComparisonGear } from "./gearComparison";
+import { compareSkillTotals, distributeDrifts, driftPool, driftSkillTotals, equipmentDriftSlots, equipmentSkillTotals, replaceComparisonGear } from "./gearComparison";
 import { SkillSelector } from "./SkillSelector";
 import { CandidateRow } from "./CandidateRow";
 import { PLANNED_GEAR_KEY, PLANNED_STATS_ID, plannedGearId, plannedMaterialKey, parsePlannedGear, mergePlannedGear, type PlannedGear } from "./plannedGear";
@@ -1496,8 +1496,10 @@ export function gearForSkill(series: Series[], skill: string | string[], freeTex
     .sort((a, b) => b.level - a.level || a.title.localeCompare(b.title, "zh-Hant"));
 }
 
-function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clearOnClose, onClearOnClose, onClear, skillLevels, onSkill }: {
+function SkillGearPicker({ series, icons, build, onPick, onDrifts, driftstones, onClose, visible, clearOnClose, onClearOnClose, onClear, skillLevels, onSkill }: {
   series: Series[]; icons: Record<string, string>; build: Build; onPick: (slot: SlotId, key: string) => void; onClose: () => void;
+  /** 漂流石不綁裝備：只給要練哪些（一池），放到哪個洞由上層依序分配。 */
+  onDrifts: (pool: DriftPick[]) => void; driftstones: Driftstones | null;
   visible: boolean; clearOnClose: boolean; onClearOnClose: (next: boolean) => void; onClear: () => void; skillLevels: Record<string, string[]>;
   onSkill: (name: string, level: number) => void;
 }) {
@@ -1515,6 +1517,7 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
   const [showTraits, setShowTraits] = useState(false);
   /** 只看幾洞以上的防具（0 是不限）。2 洞的防具很少，這樣才挑得出來；沒選技能也可以只用洞數找。 */
   const [minHoles, setMinHoles] = useState(0);
+  const [addingDrift, setAddingDrift] = useState(false);
   const candidateList = useRef<HTMLDivElement>(null);
   const candidateGroups = useRef<Partial<Record<SlotId, HTMLElement | null>>>({});
   const equippedWeaponType = build.gear.weapon?.split("::")[1] ?? "";
@@ -1532,8 +1535,26 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
   const holesOf = (part: SlotId, key: string) => part === "weapon" ? 0 : seriesBy[key.split("::")[0]]?.slots?.[part as ArmorSlot]?.length ?? 0;
   /** 每個部位最多幾洞（決定要顯示哪幾顆洞數篩選鈕）。 */
   const maxHoles = useMemo(() => Math.max(0, ...series.flatMap((item) => ARMOR_SLOTS.map((part) => item.slots?.[part]?.length ?? 0))), [series]);
-  const totals = equipmentSkillTotals(build, series);
+  const pool = driftPool(build);
+  const driftCapacity = equipmentDriftSlots(build, series);
+  const driftTotals = driftSkillTotals(build, series);
+  const totals = { ...equipmentSkillTotals(build, series) };
+  for (const [name, level] of Object.entries(driftTotals)) totals[name] = (totals[name] ?? 0) + level;
   const skillRows = compareSkillTotals(totals, totals, wanted);
+  /** 漂流石依技能合併顯示（同技能不同顏色也算同一列）。 */
+  const driftRows = [...new Set(pool.map((pick) => pick.skill))].map((skill) => ({ skill, count: pool.filter((pick) => pick.skill === skill).length, color: driftColor(pool.find((pick) => pick.skill === skill)!, driftstones) }));
+  /** 這個技能練得出來的第一種顏色；練不出來是 undefined。 */
+  const driftOption = (name: string) => {
+    if (!driftstones) return undefined;
+    const hit = searchDriftSkills(driftstones, name).find((item) => item.name === name);
+    return hit ? driftPickOptions(driftstones, hit)[0] : undefined;
+  };
+  const addDrift = (pick: DriftPick) => onDrifts([...pool, pick]);
+  const removeDrift = (skill: string) => {
+    const index = pool.map((pick) => pick.skill).lastIndexOf(skill);
+    if (index >= 0) onDrifts(pool.filter((_, position) => position !== index));
+  };
+  const driftSuggestions = wanted.filter((name) => driftOption(name));
   const toggleSkill = (name: string) => setChosen((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name]);
   const slotTitle = (part: SlotId) => part === "weapon" ? "武器" : SLOT_NAMES[part];
   const equippedTitle = (part: SlotId) => { const row = equipped.find((item) => item.id === part); return row?.item ? row.title : "未選裝備"; };
@@ -1677,8 +1698,29 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
           <section className="comparison-summary-panel min-w-0 rounded-lg border border-[#d7ded4] bg-[#f5f8f2]">
             <div className="p-3 border-b border-[#dfe5d9]">
               <h3 className="m-0 fs-lg text-[#39423a]">目前整套技能</h3>
-              <p className="m-0 mt-1 fs-sm text-[#7b8876]">裝備技能以升滿計算，不含漂流石。</p>
-              <p className="m-0 mt-1 fs-sm text-[#7b8876]">漂流洞數 ◇ {equipmentDriftSlots(build, series)}</p>
+              <p className="m-0 mt-1 fs-sm text-[#7b8876]">裝備技能以升滿計算，含漂流石。</p>
+            </div>
+            {/* 漂流石：只選要練哪些，自動依頭→腳的順序放進有洞的裝備。 */}
+            <div className="comparison-drifts p-3 border-b border-[#dfe5d9]">
+              <div className="flex items-center gap-2">
+                <h4 className="m-0 fs-md text-[#39423a]">漂流石</h4>
+                <span className={cx("fs-sm tabular-nums", pool.length > driftCapacity ? "text-[#b65342] font-bold" : "text-[#7b8876]")}>◇ {Math.min(pool.length, driftCapacity)} / {driftCapacity}</span>
+                {driftstones ? <button type="button" onClick={() => setAddingDrift(true)} className="ml-auto px-2 py-1 rounded-md border border-[#bca77e] bg-[#fffaf0] fs-sm text-[#80602d]">＋ 漂流石</button> : null}
+              </div>
+              {pool.length > driftCapacity ? <p className="m-0 mt-1 fs-sm text-[#b65342]">多 {pool.length - driftCapacity} 顆放不下，不計入技能；換洞多的裝備就會自動補上。</p> : null}
+              {driftRows.length ? <div className="mt-2 flex flex-col gap-1">{driftRows.map((row) => <div key={row.skill} className="flex items-center gap-1.5 fs-sm text-[#39423a]">
+                <DriftHex color={row.color} size={12} />
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{row.skill}
+                  {(driftTotals[row.skill] ?? 0) < row.count ? <small className="ml-1 text-[#b65342]">只放進 {driftTotals[row.skill] ?? 0}</small> : null}</span>
+                <button type="button" aria-label={`少一顆${row.skill}`} onClick={() => removeDrift(row.skill)} className="w-6 h-6 rounded border border-[#cfd6ce] bg-white leading-none">−</button>
+                <b className="w-5 text-center tabular-nums">{row.count}</b>
+                <button type="button" aria-label={`多一顆${row.skill}`} onClick={() => addDrift({ skill: row.skill, color: row.color })} className="w-6 h-6 rounded border border-[#cfd6ce] bg-white leading-none">＋</button>
+              </div>)}</div> : <p className="m-0 mt-1 fs-sm text-[#8b938c]">還沒選。只要選要練哪些技能，不用管裝在哪件。</p>}
+              {driftSuggestions.length ? <div className="mt-2 flex flex-wrap items-center gap-1">
+                <span className="fs-sm text-[#8b938c]">補想要的：</span>
+                {driftSuggestions.map((name) => <button key={name} type="button" onClick={() => { const option = driftOption(name); if (option) addDrift({ skill: name, color: option.color }); }}
+                  className="px-2 py-0.5 rounded-full border border-[#bfe1de] bg-white fs-sm text-[#087b84] hover:bg-[#eef8f7]">＋ {name}</button>)}
+              </div> : null}
             </div>
             <div className="p-3 space-y-1.5">{skillRows.map((item) => {
               const cap = skillLevels[item.name]?.length;
@@ -1696,6 +1738,9 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
         <button onClick={onClose} className="shrink-0 w-full py-2 rounded-lg border-0 bg-[#28352e] text-white fs-md cursor-pointer">完成選擇</button>
       </div>
     </FloatingPicker>
+    {addingDrift && visible && driftstones ? <Modal title="加漂流石（不用選裝在哪件）" onClose={() => setAddingDrift(false)}>
+      <DriftstonePicker data={driftstones} current={null} onPick={(pick) => { if (pick) addDrift(pick); setAddingDrift(false); }} />
+    </Modal> : null}
     {choosing && visible ? <Modal monsterSelection onClose={() => setChoosing(null)}
       title={choosing.mode === "replace" ? "更換武器與魔物" : `指定${slotTitle(choosing.slot)}候選`}>
       {choosing.mode === "replace" ? <>
@@ -2306,7 +2351,10 @@ export default function MhnowApp() {
       {skillGearBuild ? builds.builds.filter((build) => build.id === skillGearBuild).map((build) => <SkillGearPicker key={`skill-gear-${skillGearReset}`} series={allSeries} icons={icons} build={build}
         skillLevels={index?.skillLevels ?? {}}
         visible={skillGearOpen} clearOnClose={clearOnClose.skillGear} onClearOnClose={(skillGear) => setClearOnClose((state) => ({ ...state, skillGear }))}
-        onSkill={(name, level) => setSkillTip({ name, level })} onClear={() => setSkillGearReset((count) => count + 1)} onClose={closeSkillGear} onPick={(slot, key) => changeBuild(build.id)((next) => replaceComparisonGear(next, slot, key))} />) : null}
+        onSkill={(name, level) => setSkillTip({ name, level })} onClear={() => setSkillGearReset((count) => count + 1)} onClose={closeSkillGear} driftstones={driftstones}
+        // 換裝備時漂流石跟著重排：同一池依序放進新的洞。
+        onPick={(slot, key) => changeBuild(build.id)((next) => distributeDrifts(replaceComparisonGear(next, slot, key), allSeries, driftPool(next)))}
+        onDrifts={(pool) => changeBuild(build.id)((next) => distributeDrifts(next, allSeries, pool))} />) : null}
       {discountPickerOpen ? <Modal monsterSelection title={`素材減免（已選 ${discounted.length}）`} onClose={() => setDiscountPickerOpen(false)}>
         <MonsterPicker series={weaponSeries} value={discounted} onPick={toggleDiscount} icons={icons} display={display} onDisplay={setDisplay} query={discountQuery} onQuery={setDiscountQuery} elements />
         <div className="flex gap-2 mt-3">

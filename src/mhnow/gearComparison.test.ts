@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareSkillTotals, equipmentDriftSlots, equipmentSkillTotals, replaceComparisonGear } from "./gearComparison";
+import { compareSkillTotals, distributeDrifts, driftPool, driftSkillTotals, equipmentDriftSlots, equipmentSkillTotals, replaceComparisonGear } from "./gearComparison";
 import { initialBuildState, setOwnedGrade, updateBuild, gearId } from "./buildStore";
 
 const series: Parameters<typeof equipmentSkillTotals>[1] = [
@@ -71,4 +71,25 @@ it("drops a weapon style that does not belong to the new weapon type", () => {
   expect(replaceComparisonGear(build, "weapon", "a::bow").style).toBe("absolute_power_shot");
   expect(replaceComparisonGear(build, "weapon", "a::hammer").style).toBeUndefined();
   expect(replaceComparisonGear(build, "helm", "b").style).toBe("absolute_power_shot");
+});
+
+it("treats drift stones as one pool and refills holes in slot order", () => {
+  const holes: Parameters<typeof distributeDrifts>[1] = [
+    { key: "two", skills: {}, slots: { helm: [1, 2], mail: [1, 2] } },
+    { key: "one", skills: {}, slots: { helm: [1], mail: [1] } },
+  ];
+  const pick = (skill: string) => ({ skill, color: "" });
+  const base = initialBuildState().builds[0];
+  const build = { ...base, gear: { helm: "two", mail: "one" } };
+  const placed = distributeDrifts(build, holes, [pick("a"), pick("b"), pick("c"), pick("d")]);
+  expect(placed.drifts.helm?.map((item) => item?.skill)).toEqual(["a", "b"]);
+  expect(placed.drifts.mail?.map((item) => item?.skill)).toEqual(["c"]);
+  // 放不下的接在最後一個部位後面保留，不計入技能。
+  expect(placed.drifts.greaves?.map((item) => item?.skill)).toEqual(["d"]);
+  expect(driftPool(placed).map((item) => item.skill)).toEqual(["a", "b", "c", "d"]);
+  expect(driftSkillTotals(placed, holes)).toEqual({ a: 1, b: 1, c: 1 });
+  // 換成洞多的裝備，保留的那顆自動補上。
+  const upgraded = distributeDrifts({ ...placed, gear: { helm: "two", mail: "two" } }, holes, driftPool(placed));
+  expect(driftSkillTotals(upgraded, holes)).toEqual({ a: 1, b: 1, c: 1, d: 1 });
+  expect(upgraded.drifts.greaves).toBeUndefined();
 });
