@@ -109,6 +109,13 @@
 .comparison-slot-label{display:none}
 .comparison-group-header{display:flex}
 .comparison-candidate-group[data-active] .comparison-group-header{color:#087b84}
+/* 電腦版不要部位標題列；卸下改成點左邊的裝備欄，滑過時提示。 */
+@media (min-width:621px){
+  .comparison-group-header{display:none}
+  .comparison-equipped-list .comparison-gear-card[data-equipped]:hover{border-color:#e3c4bb;background:#fff6f3}
+  .comparison-equipped-list .comparison-gear-card[data-equipped]:hover::after{content:"點擊卸下";position:absolute;top:6px;right:6px;padding:1px 6px;border-radius:4px;background:#b15d4b;color:#fff;font-size:12px;line-height:18px}
+  .comparison-equipped-list .comparison-gear-card[data-equipped]:hover .comparison-holes{visibility:hidden}
+}
 @media (max-width:620px){
   .comparison-equipped-panel{position:sticky;top:0;z-index:2;padding:4px}
   .comparison-equipped-list{grid-template-columns:repeat(6,minmax(0,1fr))}
