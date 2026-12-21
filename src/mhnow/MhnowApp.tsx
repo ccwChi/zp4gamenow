@@ -20,6 +20,7 @@ import { styleName, stylesFor } from "./weaponStyles";
 import { ElementFilter } from "./ElementFilter";
 import { compareSkillTotals, equipmentDriftSlots, equipmentSkillTotals, replaceComparisonGear } from "./gearComparison";
 import { SkillSelector } from "./SkillSelector";
+import { CandidateRow } from "./CandidateRow";
 import { PLANNED_GEAR_KEY, PLANNED_STATS_ID, plannedGearId, plannedMaterialKey, parsePlannedGear, mergePlannedGear, type PlannedGear } from "./plannedGear";
 import { DEFAULT_MATERIAL_DISCOUNT, MATERIAL_DISCOUNT_KEY, parseMaterialDiscount, serializeMaterialDiscount, waiveGatherMaterials } from "./materialDiscount";
 
@@ -1591,8 +1592,8 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
             <div className="comparison-equipped-list">{equipped.map((row) => <button key={row.id} type="button" data-slot={row.id} aria-pressed={slot === row.id}
               onClick={() => {
                 setSlot(row.id);
-                // 手機版各部位上下排，跳到該部位開頭；桌機維持只捲到看得見。
-                candidateGroups.current[row.id]?.scrollIntoView({ block: window.matchMedia("(max-width:620px)").matches ? "start" : "nearest", inline: "nearest", behavior: "smooth" });
+                // 各部位上下排，跳到該部位開頭。
+                candidateGroups.current[row.id]?.scrollIntoView({ block: "start", behavior: "smooth" });
               }}
               className={cx("comparison-gear-card w-full min-w-0 rounded-lg border p-2 text-left", slot === row.id ? "border-[#099aa5] bg-[#eaf7f4]" : "border-[#e3dac6] bg-white hover:border-[#bca77e]")}>
               <span className="flex items-center gap-1.5">{icon(row.item ? gearIcon(icons, row.itemKey) : row.icon)}
@@ -1617,9 +1618,10 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
                 const candidates = [...found, ...(extras[part] ?? []).flatMap((key) => extraGear(part, key)).filter((gear) => !found.some((item) => item.key === gear.key))];
                 return <section key={part} ref={(element) => { candidateGroups.current[part] = element; }} aria-label={`${slotTitle(part)}候選裝備`}
                   data-active={slot === part || undefined} className="comparison-candidate-group p-2 border-b border-[#e5e7e2] last:border-b-0">
-                  {/* 手機版各部位的標題：標出目前裝的是什麼，防具可以直接卸下。 */}
+                  {/* 各部位的標題：標出目前裝的是什麼，防具可以直接卸下。 */}
                   <div className="comparison-group-header items-center gap-2 px-1 pb-2">
                     <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap fs-md text-[#39423a]">{slotTitle(part)}：<b>{equippedTitle(part)}</b></span>
+                    {found.length ? <span className="shrink-0 fs-sm text-[#7b8876]">{found.length} 件</span> : null}
                     {part !== "weapon" && build.gear[part] ? <button type="button" onClick={() => onPick(part, "")}
                       className="shrink-0 px-3 py-1.5 rounded-md border border-[#e3c4bb] bg-white fs-md text-[#b15d4b]">卸下</button> : null}
                   </div>
@@ -1635,9 +1637,10 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
                     </> : null}
                     <button type="button" onClick={() => setChoosing({ slot: "weapon", mode: "replace" })} className="ml-auto px-2 py-1 rounded border border-[#bca77e] bg-[#fffaf0] fs-sm text-[#80602d]">更換武器／魔物</button>
                   </div> : null}
-                  {part !== "weapon" || searchWeapons ? <div className="comparison-candidate-group-grid">
-                    {!wanted.length && !byHoles ? <p className={cx(NOTE, "col-span-full m-0 py-1")}>{part === "weapon" ? "選擇技能後列出候選，也可直接更換武器。" : `${slotTitle(part)}：請先選技能或洞數。`}</p>
-                      : !found.length ? <p className={cx(NOTE, "col-span-full m-0 py-1")}>{slotTitle(part)}沒有符合的裝備。</p> : null}
+                  {part !== "weapon" || searchWeapons ? <>
+                    {!wanted.length && !byHoles ? <p className={cx(NOTE, "m-0 px-1 pb-2")}>{part === "weapon" ? "選擇技能後列出候選，也可直接更換武器。" : `${slotTitle(part)}：請先選技能或洞數。`}</p>
+                      : !found.length ? <p className={cx(NOTE, "m-0 px-1 pb-2")}>{slotTitle(part)}沒有符合的裝備。</p> : null}
+                    <CandidateRow label={`${slotTitle(part)}候選`}>
                     {candidates.map((gear) => {
                       const selected = build.gear[part] === gear.key;
                       const pinned = (extras[part] ?? []).includes(gear.key);
@@ -1661,7 +1664,8 @@ function SkillGearPicker({ series, icons, build, onPick, onClose, visible, clear
                       <span className="flex items-center gap-1.5"><strong className="min-w-0 fs-sm text-[#80602d]">＋ 指定魔物</strong></span>
                       <span className="comparison-native-skills block mt-1 fs-sm text-[#858d86]">不看技能篩選，把{slotTitle(part)}加進候選</span>
                     </button>
-                  </div> : null}
+                    </CandidateRow>
+                  </> : null}
                 </section>;
               })}
             </div>
