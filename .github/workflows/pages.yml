@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write # 寫回抓到的社群配裝（見最後一步）
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,6 +50,27 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
+      # 排程／手動抓到的新資料寫回 main，repo 跟網站才會一致（本機 pull 就有最新配裝）。
+      # 只有 fetchedAt 變（配裝沒變）就不 commit；用 GITHUB_TOKEN 推的 commit 不會再觸發部署，不會循環。
+      # 寫回失敗不影響這次部署。
+      - name: Save refreshed data to main
+        if: github.event_name != 'push'
+        continue-on-error: true
+        shell: bash
+        run: |
+          FILES="public/mhnow/community-builds.json src/mhnow/popularSkills.json src/mhnow/mhnowMeCodes.json"
+          if git diff --quiet -- $FILES; then echo "資料沒變"; exit 0; fi
+          if git diff --name-only -- $FILES | grep -qv community-builds.json; then changed=1; else
+            changed=$(node -e 'const fs=require("fs"),{execSync}=require("child_process");const strip=t=>{const j=JSON.parse(t);delete j.fetchedAt;return JSON.stringify(j)};const old=execSync("git show HEAD:public/mhnow/community-builds.json",{maxBuffer:1e9}).toString();console.log(strip(old)===strip(fs.readFileSync("public/mhnow/community-builds.json","utf8"))?0:1)')
+          fi
+          if [ "$changed" != 1 ]; then echo "只有抓取時間變了，不 commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $FILES
+          git commit -m "data: refresh community builds"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "✅ 新資料已寫回 ${GITHUB_REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: build
