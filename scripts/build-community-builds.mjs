@@ -34,9 +34,11 @@ const index = JSON.parse(await readFile("public/mhnow/series-index.json", "utf8"
 const keyByName = new Map(index.series.map((series) => [series.name, series.key]));
 const nameToKey = (name) => keyByName.get(name) ?? SERIES_ALIASES[name] ?? (() => { throw new Error(`找不到系列：${name}`); })();
 
-const text = await (await fetch(process.argv[2] ?? SOURCE)).text();
+// 這段文字只用來學新的代碼；站方拿掉或改格式時就跳過，沿用已存的代碼表，配裝照樣從排行榜抓。
+const textResponse = await fetch(process.argv[2] ?? SOURCE).catch(() => null);
+const text = textResponse?.ok ? await textResponse.text() : "";
 const start = text.indexOf("## 5. 社群排行配裝");
-if (start < 0) throw new Error("llms-full.txt 找不到「社群排行配裝」段落，格式可能改了");
+if (start < 0) console.warn("⚠️ llms-full.txt 沒有「社群排行配裝」段落（站方可能改了格式），這次不從文字學新代碼，沿用已存的代碼表。");
 // Top 100 每天換，之前從文字對出來的代碼要留著（不然掉出榜的配裝就又對不到了）：先讀上次的結果，再累加。
 const CODES_FILE = "src/mhnow/mhnowMeCodes.json";
 const previous = await readFile(CODES_FILE, "utf8").then(JSON.parse, () => ({ series: {}, skills: {} }));
@@ -74,7 +76,7 @@ const MANUAL_SKILLS = {
   "累積狀態異常時威力UP": "S_1_29", "火耐性": "S_4_14",
 };
 
-for (const block of text.slice(start).split(/\n### #/).slice(1)) {
+if (start >= 0) for (const block of text.slice(start).split(/\n### #/).slice(1)) {
   const head = block.split("\n")[0].match(/^(\d+) (.+?) \/ (.+?) \| score: (\d+) \| ❤️ (\d+) \| 分享 (\d+)/);
   const load = block.match(/\?load=(\S+)/)?.[1];
   if (!head || !load) throw new Error(`格式不符：${block.slice(0, 80)}`);
