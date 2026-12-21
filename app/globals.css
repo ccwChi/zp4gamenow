@@ -65,15 +65,30 @@
 /* 依技能比較裝備：隨浮動視窗的實際寬度排列，小視窗先呈現總技能，再看候選。 */
 .skill-gear-comparison{--fs-sm:12px;--fs-md:14px;--fs-lg:16px;--fs-xl:18px}
 @media (min-width:621px){.skill-gear-comparison{--fs-sm:13px;--fs-md:15px;--fs-lg:17px;--fs-xl:19px}}
-.gear-comparison-layout{--comparison-scrollbar-height:4px;--comparison-skill-line:calc(var(--fs-md) * 1.35);--comparison-card-height:calc(max(24px,var(--comparison-skill-line)) + var(--comparison-skill-line) * 3 + 16px);flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.gear-comparison-layout{--comparison-skill-line:calc(var(--fs-md) * 1.35);--comparison-card-height:calc(max(24px,var(--comparison-skill-line)) + var(--comparison-skill-line) * 3 + 16px);flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto}
 .comparison-equipped-panel{flex-shrink:0}
 .comparison-equipped-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 .comparison-summary-panel{order:2;flex-shrink:0}
 .comparison-candidates-panel{order:1;flex-shrink:0}
-.comparison-candidate-group-grid{display:grid;grid-auto-flow:column;grid-auto-columns:max(150px,calc((100% - 12px) / 4));gap:4px;align-items:start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain}
-.comparison-candidate-group-grid::-webkit-scrollbar{height:4px}
-.comparison-candidate-group-grid::-webkit-scrollbar-thumb{background:#b5bdb4;border-radius:4px}
-@supports not selector(::-webkit-scrollbar){.gear-comparison-layout{--comparison-scrollbar-height:8px}.comparison-candidate-group-grid{scrollbar-width:thin;scrollbar-color:#b5bdb4 transparent}}
+/* 候選列：欄數跟著這一列的寬度走，卡片剛好排滿；放不下就左右捲（滾輪、拖曳、箭頭，見 CandidateRow）。捲軸藏起來，用兩側漸層和箭頭提示還有更多。 */
+.candidate-row{position:relative;container:candrow/inline-size}
+.candidate-row-track{--cols:2;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--cols) - 1) * 8px) / var(--cols));gap:8px;align-items:start;padding:2px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:none}
+.candidate-row-track::-webkit-scrollbar{display:none}
+.candidate-row-track[data-scrollable]{cursor:grab}
+.candidate-row-track[data-dragging]{cursor:grabbing;user-select:none}
+@container candrow (min-width:560px){.candidate-row-track{--cols:3}}
+@container candrow (min-width:760px){.candidate-row-track{--cols:4}}
+@container candrow (min-width:980px){.candidate-row-track{--cols:5}}
+@container candrow (min-width:1200px){.candidate-row-track{--cols:6}}
+@container candrow (min-width:1420px){.candidate-row-track{--cols:7}}
+.candidate-row::before,.candidate-row::after{content:"";position:absolute;top:0;bottom:0;width:36px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:1}
+.candidate-row::before{left:0;background:linear-gradient(to right,#fff,rgba(255,255,255,0))}
+.candidate-row::after{right:0;background:linear-gradient(to left,#fff,rgba(255,255,255,0))}
+.candidate-row[data-left]::before,.candidate-row[data-right]::after{opacity:1}
+.candidate-row-arrow{position:absolute;top:50%;z-index:2;width:30px;height:30px;margin-top:-15px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid #cfd6ce;background:#fff;color:#39423a;font-size:20px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.15);cursor:pointer}
+.candidate-row-arrow:hover{background:#eef8f7;border-color:#099aa5;color:#087b84}
+.candidate-row-arrow[data-side="left"]{left:-4px}
+.candidate-row-arrow[data-side="right"]{right:-4px}
 .comparison-gear-card{--comparison-skill-line:calc(var(--fs-md) * 1.35);--comparison-card-height:calc(max(24px,var(--comparison-skill-line)) + var(--comparison-skill-line) * 3 + 16px);position:relative;align-self:start;padding:5px 7px;text-align:left;min-height:var(--comparison-card-height);height:var(--comparison-card-height);max-height:none;overflow:visible}
 .comparison-gear-card>span:first-child{width:100%;height:max(24px,var(--comparison-skill-line));gap:4px}
 .comparison-gear-card strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -92,7 +107,8 @@
 .recommend-weapon-picker .weapon-type-options{--ic:34px;--ic-btn:44px}
 /* 手機版：上面一排是部位分頁（捲動時黏在上方，點了跳到該部位），下面依序列出全身各部位的候選，每部位兩欄往下排，不再內捲。 */
 .comparison-slot-label{display:none}
-.comparison-group-header{display:none}
+.comparison-group-header{display:flex}
+.comparison-candidate-group[data-active] .comparison-group-header{color:#087b84}
 @media (max-width:620px){
   .comparison-equipped-panel{position:sticky;top:0;z-index:2;padding:4px}
   .comparison-equipped-list{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -101,9 +117,8 @@
   .comparison-equipped-list .comparison-gear-card strong,.comparison-equipped-list .comparison-gear-card>span:not(:first-child),.comparison-equipped-list .comparison-holes{display:none}
   .comparison-equipped-list .comparison-slot-label{display:block}
   .comparison-candidate-group{scroll-margin-top:64px}
-  .comparison-candidate-group[data-active] .comparison-group-header{color:#087b84}
-  .comparison-group-header{display:flex}
-  .comparison-candidate-group-grid{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}
+  .candidate-row-track{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}
+  .candidate-row::before,.candidate-row::after,.candidate-row-arrow{display:none}
   .comparison-gear-card{padding:8px}
   .comparison-selected-skills{max-width:none;flex-basis:100%;order:3;flex-wrap:wrap;overflow:visible}
   .skill-gear-comparison section>.flex:first-child{flex-wrap:wrap}
@@ -111,20 +126,14 @@
 @media (min-width:621px){
   .skill-selection-dialog{max-width:min(760px,var(--modal-max));max-height:min(600px,calc((100dvh - 96px) / var(--app-scale)))}
 }
+/* 寬版：左邊是部位清單（點了跳到該部位），中間候選自己上下捲，右邊整套技能自己捲；三欄各捲各的。 */
 @container (min-width:900px){
-  .gear-comparison-layout{display:grid;grid-template-columns:205px minmax(0,1fr) 250px;grid-template-rows:max-content repeat(5,calc(var(--comparison-card-height) + var(--comparison-scrollbar-height))) minmax(0,1fr);gap:0 8px;overflow:auto;align-content:start}
-  .comparison-equipped-panel,.comparison-candidates-panel{display:grid;grid-template-rows:subgrid;grid-row:1/-1;min-height:0;overflow:visible;max-height:none}
-  .comparison-equipped-panel{grid-column:1;padding:0 8px}
-  .comparison-equipped-list>button:first-child{grid-row:1;margin:4px 0}
-  .comparison-equipped-list>button:nth-child(2){grid-row:2}
-  .comparison-equipped-list>button:nth-child(3){grid-row:3}
-  .comparison-equipped-list>button:nth-child(4){grid-row:4}
-  .comparison-equipped-list>button:nth-child(5){grid-row:5}
-  .comparison-equipped-list>button:nth-child(6){grid-row:6}
-  .comparison-equipped-list,.comparison-candidate-list{display:contents}
-  .comparison-candidates-panel{grid-column:2;order:1}
-  .comparison-controls{align-self:center;flex-wrap:nowrap;font-size:12px}
-  .comparison-controls .fs-sm{font-size:11px}
-  .comparison-candidate-group{padding:0 6px;border:0;min-height:0;overflow:visible}
-  .comparison-summary-panel{grid-column:3;grid-row:1/-1;order:2;max-height:none;overflow:visible}
+  .gear-comparison-layout{display:grid;grid-template-columns:205px minmax(0,1fr) 260px;grid-template-rows:minmax(0,1fr);gap:8px;overflow:hidden}
+  .comparison-equipped-panel,.comparison-candidates-panel,.comparison-summary-panel{grid-row:1;min-height:0;max-height:none}
+  .comparison-equipped-panel{grid-column:1;padding:6px;overflow:auto}
+  .comparison-equipped-list{display:flex;flex-direction:column;gap:6px}
+  .comparison-candidates-panel{grid-column:2;display:flex;flex-direction:column;overflow:hidden}
+  .comparison-candidate-list{flex:1;min-height:0;overflow:auto}
+  .comparison-candidate-group{padding:8px 10px}
+  .comparison-summary-panel{grid-column:3;overflow:auto}
 }
