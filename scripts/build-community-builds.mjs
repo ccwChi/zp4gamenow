@@ -67,7 +67,7 @@ const INFERRED_SERIES = {
 
 // 站方沒公開、文字表格也沒出現過的代碼，由人在 mhnow.me 畫面上對過（data-source/mhnow-me-code-todo.md）。
 // 之後站方新增魔物或技能，再對到新的未知代碼時，補在這裡。
-const MANUAL_SERIES = { alloy: "M_10_2", "summer-26": "M_10_7", "spring-26": "M_10_6", guardian: "M_10_8", hope: "M_10_5", leather: "M_10_1" };
+const MANUAL_SERIES = { "winter-26": "M_10_12", alloy: "M_10_2", "summer-26": "M_10_7", "spring-26": "M_10_6", guardian: "M_10_8", hope: "M_10_5", leather: "M_10_1" };
 const MANUAL_SKILLS = {
   "KO術": "S_1_48", "冰耐性": "S_4_17", "精靈加護": "S_4_5", "以牙還牙": "S_1_55", "團體狩獵強化【攻擊】": "S_1_13", "團體狩獵強化【防禦】": "S_4_3",
   "SP計量表加速【防禦】": "S_3_17", "追擊": "S_1_18", "砲術": "S_1_32", "迴避距離UP": "S_3_6", "SP計量表加速【借力使力】": "S_3_19", "毒屬性強化": "S_2_18",
@@ -123,7 +123,18 @@ for (const [code, key] of Object.entries(INFERRED_SERIES)) {
   if (total && fit / total < 0.97) throw new Error(`推得的 ${code} → ${key} 跟排行榜用法不吻合（${fit}/${total}），請重新檢查`);
   remember(seriesCodes, key, code);
 }
+// 復刻的活動武器：站方每次復刻給新代碼，本站沿用原本那個系列（數值相同），所以多一個代碼指到同一個系列。
+// 匯出 mhnow.me 連結時用的還是原本的代碼（mhnowMeCodes.json）。跑的時候一樣用武器種類驗。
+const RERUN_SERIES_CODES = {
+  // 冬日祭 2026～2027 復刻的雷屬性弓 Wrapping Bow（去年冬祭25 的弓）
+  M_10_13: "winter-25",
+};
 const keyByCode = Object.fromEntries(Object.entries(seriesCodes).map(([key, code]) => [code, key]));
+for (const [code, key] of Object.entries(RERUN_SERIES_CODES)) {
+  if (keyByCode[code] && keyByCode[code] !== key) throw new Error(`復刻代碼 ${code} 已經對到 ${keyByCode[code]}，請移除這筆`);
+  if (!seriesOf[key]) throw new Error(`復刻代碼指到不存在的系列：${code} → ${key}`);
+  keyByCode[code] = key;
+}
 const nameByCode = Object.fromEntries(Object.entries(skillCodes).map(([name, code]) => [code, name]));
 // rest 的前六格（武器＋五件防具）→ 本站系列；共用代碼依武器種類／部位決定，對不到就是 undefined。
 const seriesKeysOf = (rest, type) => rest.slice(0, 6).map((code, position) => {
