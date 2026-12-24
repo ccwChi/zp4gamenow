@@ -18,7 +18,9 @@ const iconIdOverrides = {
   "冰人魚龍": "aurorasomnacanth",
 };
 // llms-full 還沒收錄或中文名不同時才用：照站方檔名規則（英文名小寫加底線）推的，抓不到就只是沒圖示。
-const guessedIconIds = { "v-mizu": "violet_mizutsune", "daim": "daimyo_hermitaur", "a-glav": "acidic_glavenus", "amat": "amatsu" };
+const guessedIconIds = { "v-mizu": "violet_mizutsune", "daim": "daimyo_hermitaur", "a-glav": "acidic_glavenus", "amat": "amatsu",
+  // 活動武器的圖示用英文武器名
+  "winter-26": "snow_shovel", "winter-25": "wrapping_bow" };
 // 不是魔物的系列（素材系、活動系），本來就沒有紋章。
 const notMonsters = new Set(["ore", "bone", "leather", "alloy", "guardian"]);
 
