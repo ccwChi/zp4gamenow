@@ -6,7 +6,7 @@ import type { Build, DriftPick } from "./buildStore";
 import { SkillGroups } from "./SkillGroups";
 import { ElementFilter } from "./ElementFilter";
 import { hasWeaponElement, type ElementSource } from "./weaponElements";
-import { gearIcon, weaponSeriesName } from "./weaponOverrides";
+import { WEAPON_OVERRIDES, gearIcon, weaponSeriesName } from "./weaponOverrides";
 
 type Entry = {
   /** rank：按讚數排行的名次。time：首次分享的時間（秒），舊資料沒有。 */
@@ -64,8 +64,23 @@ export function CommunityBuilds({ series, icons, weaponIcons, weaponTypeName, re
     fetch(dataPath("/mhnow/community-builds.json")).then((response) => response.json()).then(setData, () => setFailed(true));
   }, []);
   const nameOf = useMemo(() => Object.fromEntries(series.map((item) => [item.key, item.name])), [series]);
-  /** 武器是哪隻魔物的（系列代號）；魔物篩選只看武器，防具用到不算。 */
-  const weaponMonster = (entry: Entry) => entry.gear.weapon.split("::")[0];
+  /**
+   * 武器來源的篩選鍵：一般是系列代號；有武器設了專屬名稱的多武器系列（冬祭25 → 花環雙劍、包裝禮物弓）
+   * 一把一格，鍵是「系列::武器種類」，選了只列那把的配裝。魔物篩選只看武器，防具用到不算。
+   */
+  const typesBySeries = useMemo(() => {
+    const table = new Map<string, string[]>();
+    for (const entry of data?.builds ?? []) {
+      const [key, option] = entry.gear.weapon.split("::");
+      const list = table.get(key) ?? [];
+      if (!list.includes(option)) table.set(key, [...list, option]);
+    }
+    return table;
+  }, [data]);
+  const splitSeries = useMemo(() => new Set([...typesBySeries].filter(([key, options]) => options.length > 1
+    && options.some((option) => WEAPON_OVERRIDES[`${key}::${option}`])).map(([key]) => key)), [typesBySeries]);
+  const weaponMonster = (entry: Entry) => { const [key] = entry.gear.weapon.split("::"); return splitSeries.has(key) ? entry.gear.weapon : key; };
+  const seriesOfTile = (tile: string) => tile.split("::")[0];
   const builds = data?.builds ?? [];
   // 每套的技能總和要算幾千次（tag 清單、篩選、卡片），算過的依排名記起來。
   // 系列資料或社群資料換了（例如系列資料比較晚載入）就重新算，免得記住空的技能。
@@ -89,7 +104,8 @@ export function CommunityBuilds({ series, icons, weaponIcons, weaponTypeName, re
   const matches = activeSkills.length ? ofMonster.filter((entry) => activeSkills.some((name) => skillsOfEntry(entry)[name])) : ofMonster;
   // 魔物圖示：所有有武器配裝的魔物，依全站的魔物順序排。
   const withWeapons = new Set(builds.map(weaponMonster));
-  const monsterKeys = series.filter((item) => withWeapons.has(item.key) && (!element || hasWeaponElement(item, element, type || undefined))).map((item) => item.key);
+  const monsterKeys = series.flatMap((item) => (splitSeries.has(item.key) ? (typesBySeries.get(item.key) ?? []).map((option) => ({ item, tile: `${item.key}::${option}`, option })) : [{ item, tile: item.key, option: "" }]))
+    .filter(({ item, tile, option }) => withWeapons.has(tile) && (!element || hasWeaponElement(item, element, type || option || undefined))).map(({ tile }) => tile);
   const types = Object.keys(weaponIcons).filter((option) => builds.some((entry) => entry.type === option));
   // 資料本來就是按讚數排好的；「最新」改依首次分享時間，新的在前，同時間維持按讚順序。
   const sorted = sort === "new" ? [...matches].sort((a, b) => (b.time ?? 0) - (a.time ?? 0)) : matches;
@@ -100,12 +116,13 @@ export function CommunityBuilds({ series, icons, weaponIcons, weaponTypeName, re
   const monsterAvailable = (key: string) => !type || builds.some((entry) => entry.type === type && weaponMonster(entry) === key);
   // 魔物按鈕的名稱與圖示：選了武器種類就用該種類；沒選時，這隻魔物的配裝若只用一種武器，也用它的專屬名稱與圖示。
   const typeForMonster = (key: string) => {
+    if (key.includes("::")) return key.split("::")[1];
     if (type) return type;
     const used = new Set(builds.filter((entry) => weaponMonster(entry) === key).map((entry) => entry.type));
     return used.size === 1 ? [...used][0] : "";
   };
-  const monsterName = (key: string) => weaponSeriesName(key, typeForMonster(key), nameOf[key] ?? key);
-  const monsterIcon = (key: string) => gearIcon(icons, `${key}::${typeForMonster(key)}`);
+  const monsterName = (key: string) => weaponSeriesName(seriesOfTile(key), typeForMonster(key), nameOf[seriesOfTile(key)] ?? key);
+  const monsterIcon = (key: string) => gearIcon(icons, `${seriesOfTile(key)}::${typeForMonster(key)}`);
   const pickType = (option: string) => { setType(type === option ? "" : option); setLimit(PAGE_SIZE); };
   const pickMonster = (key: string) => { setMonster(monster === key ? "" : key); setLimit(PAGE_SIZE); setChoosingMonster(false); };
   const toggleSkill = (name: string) => { setChosenSkills(activeSkills.includes(name) ? activeSkills.filter((item) => item !== name) : [...activeSkills, name]); setLimit(PAGE_SIZE); };
@@ -133,7 +150,7 @@ export function CommunityBuilds({ series, icons, weaponIcons, weaponTypeName, re
         <div role="group" aria-label="武器種類" className="flex flex-wrap gap-1">
           <button aria-pressed={!type} title="全部武器" onClick={() => pickType("")} className={iconButton(!type)}>全</button>
           {types.map((option) => { const available = typeAvailable(option); return <button key={option} aria-pressed={type === option} aria-label={weaponTypeName(option)}
-            disabled={!available} title={available ? weaponTypeName(option) : `${weaponTypeName(option)}（${nameOf[monster] ?? monster}沒有這種武器的配裝）`}
+            disabled={!available} title={available ? weaponTypeName(option) : `${weaponTypeName(option)}（${monsterName(monster)}沒有這種武器的配裝）`}
             onClick={() => pickType(option)} className={cx(iconButton(type === option), "disabled:opacity-25 disabled:cursor-not-allowed")}>{icon(weaponIcons[option], "w-[var(--ic)] h-[var(--ic)]")}</button>; })}
         </div>
       </div>
