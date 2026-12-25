@@ -67,7 +67,7 @@ for (const series of index.series) {
 Object.assign(manifest, {
   "spring-26": "/mhnow/monsters/rose_assault.webp", "summer-26": "/mhnow/monsters/tropical_cannon.webp",
   halloween: "/mhnow/monsters/halloween-head.png", "halloween-26": "/mhnow/monsters/halloween-feet.png", "halloween-24": "/mhnow/monsters/halloween-long_sword.png", "halloween-25": "/mhnow/monsters/halloween-hunting_horn.png",
-  "winter-26": "/mhnow/monsters/winter-26-shield_sword.webp",
+  "winter-25": "/mhnow/monsters/winter-25-bow.webp", "winter-26": "/mhnow/monsters/winter-26-shield_sword.webp",
 });
 await writeFile(MANIFEST, JSON.stringify(manifest, null, 2), "utf8");
 console.log(`完成 ${Object.keys(manifest).length} 個系列有圖示`);

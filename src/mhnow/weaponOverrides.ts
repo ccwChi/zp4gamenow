@@ -5,7 +5,7 @@
 // icon 可省略：沒有專屬圖示時用系列圖示（monster-icons.json）。
 export const WEAPON_OVERRIDES: Record<string, { name: string; icon?: string }> = {
   "winter-25::dual-blades": { name: "花環雙劍", icon: "/mhnow/monsters/twin_wreathes.webp" },
-  "winter-25::bow": { name: "包裝禮物弓" },
+  "winter-25::bow": { name: "包裝禮物弓", icon: "/mhnow/monsters/winter-25-bow.webp" },
   "winter-26::shield-sword": { name: "雪鏟", icon: "/mhnow/monsters/winter-26-shield_sword.webp" },
   "halloween-24::long-sword": { name: "禍鐮瓦爾納烏斯", icon: "/mhnow/monsters/halloween-long_sword.png" },
   "halloween-25::hunting-horn": { name: "骸骨之笛", icon: "/mhnow/monsters/halloween-hunting_horn.png" },
