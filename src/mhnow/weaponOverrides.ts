@@ -6,7 +6,7 @@
 export const WEAPON_OVERRIDES: Record<string, { name: string; icon?: string }> = {
   "winter-25::dual-blades": { name: "花環雙劍", icon: "/mhnow/monsters/twin_wreathes.webp" },
   "winter-25::bow": { name: "包裝禮物弓" },
-  "winter-26::shield-sword": { name: "雪鏟" },
+  "winter-26::shield-sword": { name: "雪鏟", icon: "/mhnow/monsters/winter-26-shield_sword.webp" },
   "halloween-24::long-sword": { name: "禍鐮瓦爾納烏斯", icon: "/mhnow/monsters/halloween-long_sword.png" },
   "halloween-25::hunting-horn": { name: "骸骨之笛", icon: "/mhnow/monsters/halloween-hunting_horn.png" },
 };
@@ -37,7 +37,11 @@ export function splitWeaponTiles<Item extends { key: string; name: string; weapo
   const tileIcons = { ...icons };
   const tiles = series.flatMap((item) => {
     if (!item.weaponTypes.some((type) => WEAPON_OVERRIDES[`${item.key}::${type}`])) return [item];
-    if (item.weaponTypes.length === 1) return [{ ...item, name: weaponSeriesName(item.key, item.weaponTypes[0], item.name) }];
+    if (item.weaponTypes.length === 1) {
+      const icon = WEAPON_OVERRIDES[`${item.key}::${item.weaponTypes[0]}`]?.icon;
+      if (icon) tileIcons[item.key] = icon;
+      return [{ ...item, name: weaponSeriesName(item.key, item.weaponTypes[0], item.name) }];
+    }
     return item.weaponTypes.map((type) => {
       const key = `${item.key}::${type}`;
       const icon = WEAPON_OVERRIDES[key]?.icon ?? icons[item.key];
