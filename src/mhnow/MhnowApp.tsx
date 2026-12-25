@@ -6,7 +6,7 @@ import { CLEAR_ON_CLOSE_KEY, DEFAULT_CLEAR_ON_CLOSE, FloatingPicker, parseClearO
 import { CommunityBuilds } from "./CommunityBuilds";
 import { fromMhnowMeLink, toMhnowMeLink } from "./mhnowMe";
 import { RecommendPicker } from "./RecommendPicker";
-import { gearIcon, iconsForWeapon, weaponSeriesName, weaponTitle } from "./weaponOverrides";
+import { gearIcon, iconsForWeapon, weaponSeriesName, weaponTitle, splitWeaponTiles } from "./weaponOverrides";
 import { driftPickOptions, searchDriftSkills } from "./driftSearch";
 import { moveBuild } from "./buildStore";
 import { skillsAtGrade, type SeriesSkill } from "./skills";
@@ -2115,6 +2115,8 @@ export default function MhnowApp() {
   const loaded = index !== null;
 
   const weaponSeries = useMemo(() => allSeries.filter((item) => item.weaponTypes.length), [allSeries]);
+  // 選武器的格子：有專屬名稱的活動武器一把一格（冬祭25 → 花環雙劍、包裝禮物弓），點了直接選好那把。
+  const weaponTiles = splitWeaponTiles(weaponSeries, icons, weaponTypeName);
   const armorSeries = useMemo(() => allSeries.filter((item) => item.hasArmor), [allSeries]);
 
   const rowsByBuild = Object.fromEntries(builds.builds.map((build) => [build.id, gearRowsOf(build, seriesBy, weaponTypeName, slotName)]));
@@ -2363,8 +2365,14 @@ export default function MhnowApp() {
         </div>
       </Modal> : null}
       {editing && editingBuild ? <Modal monsterSelection title={editing.slot === "weapon" ? "選擇武器" : `選擇${slotName(editing.slot)}裝備`} onClose={() => setEditing(null)}>
-        <MonsterPicker slot={editing.slot} series={editing.slot === "weapon" ? weaponSeries : armorSeries} value={pickSeries} icons={icons} display={display} onDisplay={setDisplay} query={pickQuery} onQuery={setPickQuery} elements={editing.slot === "weapon"}
-          onPick={(key) => { setPickSeries(key); if (editing.slot !== "weapon") pickGear(editing.slot, key); }} />
+        <MonsterPicker slot={editing.slot} series={editing.slot === "weapon" ? weaponTiles.tiles : armorSeries}
+          value={editing.slot === "weapon" && weaponTiles.tiles.some((tile) => tile.key === editingBuild.gear.weapon) ? editingBuild.gear.weapon! : pickSeries}
+          icons={editing.slot === "weapon" ? weaponTiles.icons : icons} display={display} onDisplay={setDisplay} query={pickQuery} onQuery={setPickQuery} elements={editing.slot === "weapon"}
+          onPick={(key) => {
+            // 一把一格的活動武器：格子本身就是「系列::武器種類」，直接選好。
+            if (editing.slot === "weapon" && key.includes("::")) { setPickSeries(key.split("::")[0]); pickGear("weapon", key); return; }
+            setPickSeries(key); if (editing.slot !== "weapon") pickGear(editing.slot, key);
+          }} />
         {editing.slot === "weapon" ? <ChoiceGrid label="② 選擇武器" iconOnly value={editingBuild.gear.weapon ?? ""}
           onPick={(id) => pickGear("weapon", id)}
           items={ALL_WEAPON_TYPES.map((type) => ({
